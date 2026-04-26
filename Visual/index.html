@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<title>妻子 LLM · 林晚棠</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  html, body, #root { margin: 0; padding: 0; width: 100%; height: 100%; }
+  body { background: #07080c; font-family: 'Inter', system-ui, sans-serif; color: #ddd; overflow: hidden; }
+  .game-scroll::-webkit-scrollbar { width: 3px; }
+  .game-scroll::-webkit-scrollbar-track { background: transparent; }
+  .game-scroll::-webkit-scrollbar-thumb { background: rgba(255,210,160,0.2); border-radius: 2px; }
+  input, textarea, button { font-family: inherit; }
+  input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.28); }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+</style>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="src/data.jsx"></script>
+<script type="text/babel" src="src/llm-client.jsx"></script>
+<script type="text/babel" src="src/GameScene.jsx"></script>
+<script type="text/babel" src="src/AuthorConsole.jsx"></script>
+<script type="text/babel" src="src/ArchitectureSchema.jsx"></script>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "fontSize": 17,
+  "typewriterSpeed": 38,
+  "showDevBadges": false,
+  "mode": "player",
+  "forceEchoTick": 0,
+  "page": "game"
+}/*EDITMODE-END*/;
+
+function App() {
+  const [tweaks, setTweaks] = useState(TWEAK_DEFAULTS);
+  const [editMode, setEditMode] = useState(false);
+
+  useEffect(() => {
+    const handler = e => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === '__activate_edit_mode') setEditMode(true);
+      if (e.data.type === '__deactivate_edit_mode') setEditMode(false);
+    };
+    window.addEventListener('message', handler);
+    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', handler);
+  }, []);
+
+  const setTweak = (k, v) => {
+    setTweaks(t => {
+      const next = { ...t, [k]: v };
+      const persistable = { ...next };
+      delete persistable.forceEchoTick;
+      window.parent.postMessage({ type: '__edit_mode_set_keys', edits: persistable }, '*');
+      return next;
+    });
+  };
+
+  const page = tweaks.page || 'game';
+
+  return (
+    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+      {page === 'game' && <GameScene tweaks={tweaks} />}
+      {page === 'author' && <AuthorConsole />}
+      {page === 'schema' && <ArchitectureSchema />}
+
+      <PageSwitcher page={page} setPage={p => setTweak('page', p)} />
+
+      {editMode && <TweaksPanel tweaks={tweaks} setTweak={setTweak} page={page} />}
+    </div>
+  );
+}
+
+function PageSwitcher({ page, setPage }) {
+  const pages = [
+    { id: 'game', label: '游戏', hint: '沉浸式对话' },
+    { id: 'author', label: '作者面板', hint: 'Author Console' },
+    { id: 'schema', label: '架构', hint: '后端对接说明' },
+  ];
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        top: 18,
+        right: 18,
+        zIndex: 200,
+        display: 'flex',
+        gap: 4,
+        padding: 4,
+        background: 'rgba(15,17,23,0.75)',
+        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: 4,
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
+        fontFamily: "'JetBrains Mono', monospace",
+      }}
+    >
+      {pages.map(p => {
+        const sel = page === p.id;
+        return (
+          <button
+            key={p.id}
+            onClick={() => setPage(p.id)}
+            title={p.hint}
+            style={{
+              background: sel ? 'rgba(123,142,255,0.18)' : 'transparent',
+              border: 'none',
+              color: sel ? '#c3ceff' : 'rgba(220,220,230,0.5)',
+              fontFamily: "'JetBrains Mono', monospace",
+              fontSize: 10.5,
+              letterSpacing: '0.12em',
+              padding: '6px 12px',
+              cursor: 'pointer',
+              borderRadius: 2,
+              transition: 'background .14s',
+            }}
+          >
+            {p.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TweaksPanel({ tweaks, setTweak, page }) {
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        right: 20,
+        bottom: 20,
+        width: 280,
+        background: 'rgba(15,17,23,0.96)',
+        border: '1px solid #323848',
+        borderRadius: 4,
+        padding: 16,
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 11,
+        color: '#d4d8e0',
+        zIndex: 9999,
+        boxShadow: '0 12px 40px rgba(0,0,0,0.5)',
+      }}
+    >
+      <div style={{ fontSize: 10, letterSpacing: '0.18em', color: '#7b8eff', marginBottom: 14 }}>
+        TWEAKS
+      </div>
+
+      <TweakRow label="Page">
+        <div style={{ display: 'flex', gap: 4 }}>
+          {['game', 'author', 'schema'].map(p => (
+            <button key={p} onClick={() => setTweak('page', p)} style={pillStyle(tweaks.page === p)}>
+              {p}
+            </button>
+          ))}
+        </div>
+      </TweakRow>
+
+      {page === 'game' && (
+        <>
+          <TweakRow label="Mode">
+            <div style={{ display: 'flex', gap: 4 }}>
+              {['player', 'author'].map(m => (
+                <button key={m} onClick={() => setTweak('mode', m)} style={pillStyle(tweaks.mode === m)}>
+                  {m}
+                </button>
+              ))}
+            </div>
+          </TweakRow>
+
+          <TweakRow label={`Font size · ${tweaks.fontSize}px`}>
+            <input
+              type="range" min={13} max={24} step={1}
+              value={tweaks.fontSize}
+              onChange={e => setTweak('fontSize', parseInt(e.target.value, 10))}
+              style={{ width: '100%', accentColor: '#7b8eff' }}
+            />
+          </TweakRow>
+
+          <TweakRow label={`Typewriter · ${tweaks.typewriterSpeed}ms/char`}>
+            <input
+              type="range" min={10} max={120} step={2}
+              value={tweaks.typewriterSpeed}
+              onChange={e => setTweak('typewriterSpeed', parseInt(e.target.value, 10))}
+              style={{ width: '100%', accentColor: '#7b8eff' }}
+            />
+          </TweakRow>
+
+          <TweakRow label="PersonaState 角标">
+            <button
+              onClick={() => setTweak('showDevBadges', !tweaks.showDevBadges)}
+              style={pillStyle(tweaks.showDevBadges)}
+            >
+              {tweaks.showDevBadges ? 'visible' : 'hidden'}
+            </button>
+          </TweakRow>
+
+          <TweakRow label="强制触发 echo">
+            <button
+              onClick={() => setTweak('forceEchoTick', (tweaks.forceEchoTick || 0) + 1)}
+              style={{
+                background: 'rgba(200,155,255,0.1)',
+                border: '1px solid rgba(200,155,255,0.5)',
+                color: '#c89bff',
+                padding: '4px 10px',
+                borderRadius: 2,
+                fontSize: 10,
+                cursor: 'pointer',
+                letterSpacing: '0.08em',
+                fontFamily: 'inherit',
+                width: '100%',
+              }}
+            >
+              ⚡ FIRE ECHO
+            </button>
+          </TweakRow>
+        </>
+      )}
+
+      <TweakRow label="WorldEcho">
+        <button
+          onClick={() => {
+            window.clearWorldEcho();
+            window.location.reload();
+          }}
+          style={{
+            background: 'transparent',
+            border: '1px solid rgba(255,122,138,0.5)',
+            color: '#ff7a8a',
+            padding: '4px 10px',
+            borderRadius: 2,
+            fontSize: 10,
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+            width: '100%',
+            letterSpacing: '0.06em',
+          }}
+        >
+          ⟲ 清空 echo.json 并重启
+        </button>
+      </TweakRow>
+    </div>
+  );
+}
+
+function TweakRow({ label, children }) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ color: '#8088a0', fontSize: 10, marginBottom: 6, letterSpacing: '0.04em' }}>
+        {label}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function pillStyle(active) {
+  return {
+    background: active ? 'rgba(123,142,255,0.18)' : 'transparent',
+    border: `1px solid ${active ? '#7b8eff' : '#323848'}`,
+    color: active ? '#7b8eff' : '#8088a0',
+    padding: '4px 10px',
+    borderRadius: 2,
+    fontSize: 10,
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    letterSpacing: '0.08em',
+    flex: 1,
+  };
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

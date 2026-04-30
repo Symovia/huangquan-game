@@ -1,6 +1,7 @@
 import type { LocationId } from './locations';
 import type { GameState } from '@/state/Game';
 import { useSettingsStore } from '@/state/Settings';
+import { entityFieldOf } from '@/state/Overrides';
 
 export type EntityKind = 'npc' | 'object';
 
@@ -26,7 +27,7 @@ export const ENTITIES: EntityDef[] = [
     id: 'laozhang', kind: 'npc',
     name: '老 张', unknownName: '树下半蹲的老人',
     location: 'main_road',
-    hint: '远远跟着你，手里端着只空保温杯，嘴里像在念什么。',
+    hint: '远远跟着你，藏蓝劳保服磨得发白，嘴里像在念什么。',
     npcId: 'laozhang',
     nameTriggers: [/老张|姓张|张师傅|张叔/]
   },
@@ -88,11 +89,21 @@ export function entitiesAt(loc: LocationId, state: GameState): EntityDef[] {
 // 触发 markKnown 之后才会显示真实姓名。物体类直接显示。
 // 真名优先取作者在 AuthorPanel 改的名字（Settings.npcRenames），否则用默认 name。
 export function displayName(e: EntityDef, known: Record<string, true>): string {
-  // 同步从 settings store 取 override，避免改动所有调用点的签名
-  const override = useSettingsStore.getState().npcRenames?.[e.id];
-  const realName = (override && override.trim()) || e.name;
+  // 真名优先级：renameNpc 改名 > Overrides.entities[id].name > entities.ts 默认 e.name
+  const renameOverride = useSettingsStore.getState().npcRenames?.[e.id];
+  const overrideName = entityFieldOf(e.id, 'name', '');
+  const realName = (renameOverride && renameOverride.trim())
+    || (overrideName && overrideName.trim())
+    || e.name;
   if (e.kind !== 'npc') return realName;
-  return known[e.id] ? realName : e.unknownName;
+  // 代称同样支持 override
+  const unknownName = entityFieldOf(e.id, 'unknownName', e.unknownName);
+  return known[e.id] ? realName : unknownName;
+}
+
+// 给 LLM 看的"在场提示" —— 走 override 优先；narrate / observe 都用这个
+export function entityHint(e: EntityDef): string {
+  return entityFieldOf(e.id, 'hint', e.hint);
 }
 
 export function entityById(id: string): EntityDef | undefined {

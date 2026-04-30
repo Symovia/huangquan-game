@@ -21,20 +21,26 @@ export interface ChatOptions {
 
 const OLLAMA_ENDPOINT = 'http://127.0.0.1:11434/api/chat';
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const DEEPSEEK_ENDPOINT = 'https://api.deepseek.com/chat/completions';
 
 export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<string> {
   const s = useSettingsStore.getState();
-  if (s.provider === 'openrouter') {
-    return chatOpenRouter(messages, opts);
-  }
+  if (s.provider === 'openrouter') return chatOpenAICompat(messages, opts, 'openrouter');
+  if (s.provider === 'deepseek')   return chatOpenAICompat(messages, opts, 'deepseek');
   return chatOllama(messages, opts);
 }
 
-// ── OpenRouter（OpenAI 兼容 SSE 流式）──────────────────────────────────
-async function chatOpenRouter(messages: ChatMessage[], opts: ChatOptions): Promise<string> {
+// ── OpenAI 兼容 SSE 流式（OpenRouter / DeepSeek 共用）──────────────────
+async function chatOpenAICompat(
+  messages: ChatMessage[],
+  opts: ChatOptions,
+  provider: 'openrouter' | 'deepseek'
+): Promise<string> {
   const s = useSettingsStore.getState();
-  const apiKey = s.apiKey?.trim();
-  if (!apiKey) throw new Error('OpenRouter: 未设置 API key（在 AuthorPanel · 模型接入填写）');
+  const apiKey = s.apiKeys[provider]?.trim();
+  if (!apiKey) {
+    throw new Error(`${provider}: 未设置 API key（在 AuthorPanel · 模型接入填写）`);
+  }
 
   const body = {
     model: opts.model ?? s.selectedModel,
@@ -44,19 +50,24 @@ async function chatOpenRouter(messages: ChatMessage[], opts: ChatOptions): Promi
     top_p: opts.top_p ?? 0.9,
     max_tokens: opts.num_predict ?? 220,
     stop: opts.stop,
-    // OpenAI 兼容字段：repeat_penalty 在 OR 上叫 frequency_penalty，量级不同，弱化映射
+    // 弱化映射：OpenAI 系叫 frequency_penalty，量级和 ollama 的 repeat_penalty 不同
     frequency_penalty: Math.min(1.5, Math.max(0, ((opts.repeat_penalty ?? 1.18) - 1) * 1.2))
   };
 
-  const res = await fetch(OPENROUTER_ENDPOINT, {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey}`
+  };
+  // OpenRouter 推荐填的元数据，DeepSeek 直连不需要
+  if (provider === 'openrouter') {
+    headers['HTTP-Referer'] = location.origin;
+    headers['X-Title'] = 'Huangquan';
+  }
+  const endpoint = provider === 'openrouter' ? OPENROUTER_ENDPOINT : DEEPSEEK_ENDPOINT;
+
+  const res = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`,
-      // OpenRouter 推荐填的元数据，没有也能用
-      'HTTP-Referer': location.origin,
-      'X-Title': 'Huangquan'
-    },
+    headers,
     body: JSON.stringify(body),
     signal: opts.signal
   });
@@ -64,7 +75,7 @@ async function chatOpenRouter(messages: ChatMessage[], opts: ChatOptions): Promi
   if (!res.ok || !res.body) {
     let detail = '';
     try { detail = await res.text(); } catch { /* ignore */ }
-    throw new Error(`OpenRouter ${res.status}: ${detail.slice(0, 300)}`);
+    throw new Error(`${provider} ${res.status}: ${detail.slice(0, 300)}`);
   }
 
   const reader = res.body.getReader();
@@ -92,7 +103,7 @@ async function chatOpenRouter(messages: ChatMessage[], opts: ChatOptions): Promi
             full += token;
             opts.onToken?.(token);
           }
-        } catch { /* OpenRouter 偶尔会发心跳行，忽略即可 */ }
+        } catch { /* 心跳/不规范行直接忽略 */ }
       }
     }
   }

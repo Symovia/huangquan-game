@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LOCATIONS, type LocationId } from '@/world/locations';
-import { entitiesAt, displayName, GENERIC_NAME_QUESTIONS, type EntityDef } from '@/world/entities';
+import { entitiesAt, displayName, entityHint, GENERIC_NAME_QUESTIONS, type EntityDef } from '@/world/entities';
+import { locationField } from '@/state/Overrides';
 import { ITEMS } from '@/world/items';
 import { useGameStore } from '@/state/Game';
 import { DialogueScene } from './DialogueScene';
@@ -127,8 +128,8 @@ export const LocationView: React.FC = () => {
     lastLocRef.current = cur;
     setInput('');
     setLog([
-      { kind: 'system', text: `—— ${loc.title} ——` },
-      { kind: 'scene', text: loc.ambient }
+      { kind: 'system', text: `—— ${locationField(loc.id, 'title', loc.title)} ——` },
+      { kind: 'scene', text: locationField(loc.id, 'ambient', loc.ambient) }
     ]);
   }, [runCount]);
 
@@ -137,8 +138,8 @@ export const LocationView: React.FC = () => {
     lastLocRef.current = cur;
     setLog(l => [
       ...l,
-      { kind: 'system', text: `—— ${loc.title} ——` },
-      { kind: 'scene', text: loc.ambient }
+      { kind: 'system', text: `—— ${locationField(loc.id, 'title', loc.title)} ——` },
+      { kind: 'scene', text: locationField(loc.id, 'ambient', loc.ambient) }
     ]);
   }, [cur]);
 
@@ -183,17 +184,18 @@ export const LocationView: React.FC = () => {
         //   1) loc.observe[] 全部条目（无论之前看过几条，都列出，用来看全貌）
         //   2) 在场对象（NPC + 物体）的 hint，用一行一条的代称式概览
         const lines: string[] = [];
-        for (const line of loc.observe) lines.push(line);
+        const observeLines = locationField(loc.id, 'observe', loc.observe) as string[];
+        for (const line of observeLines) lines.push(line);
         if (here.length > 0) {
           lines.push('——你在场的还能瞥见：');
           for (const e of here) {
             const who = displayName(e, known);
-            lines.push(`· ${who}：${e.hint}`);
+            lines.push(`· ${who}：${entityHint(e)}`);
           }
         }
         // 把 observed 计数推到上限，避免后面"再没什么新东西"的重复提示乱套
         const cnt = useGameStore.getState().observed[cur] ?? 0;
-        for (let i = cnt; i < loc.observe.length; i++) observe();
+        for (let i = cnt; i < observeLines.length; i++) observe();
         append({ kind: 'scene', text: lines.join('\n') });
         return;
       }
@@ -203,7 +205,7 @@ export const LocationView: React.FC = () => {
         if (e.kind === 'object' && e.examineText) {
           append({ kind: 'scene', text: e.examineText(useGameStore.getState()) });
         } else {
-          append({ kind: 'scene', text: e.hint });
+          append({ kind: 'scene', text: entityHint(e) });
         }
         return;
       }
@@ -248,8 +250,8 @@ export const LocationView: React.FC = () => {
       <SceneBackground npcId={activeEntity?.npcId ?? cur} />
       <div className="dialogue-wrap">
         <header className="scene-title">
-          <h2 className="scene-title-zh">{loc.title}</h2>
-          <p className="scene-title-desc">{loc.zone}</p>
+          <h2 className="scene-title-zh">{locationField(loc.id, 'title', loc.title)}</h2>
+          <p className="scene-title-desc">{locationField(loc.id, 'zone', loc.zone)}</p>
         </header>
 
         {!activeNpcId && (

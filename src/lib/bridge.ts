@@ -83,8 +83,6 @@ async function listModels(): Promise<Array<{ name: string; size?: number }> | { 
   const provider = useSettingsStore.getState().provider;
 
   if (provider === 'openrouter') {
-    // OpenRouter 上 DeepSeek 系列常用 slug（手册里挑能跑的）。
-    // 选这几个就够：v3 chat 是默认，r1 是推理，其他是历史版本。
     const curated = [
       'deepseek/deepseek-chat',                   // 路由到最新可用版（推荐）
       'deepseek/deepseek-chat-v3.1',
@@ -93,6 +91,14 @@ async function listModels(): Promise<Array<{ name: string; size?: number }> | { 
       'deepseek/deepseek-r1-0528'
     ];
     return curated.map(name => ({ name }));
+  }
+
+  if (provider === 'deepseek') {
+    // DeepSeek 官方直连只对外暴露这两个模型 ID
+    return [
+      { name: 'deepseek-chat' },      // V3 / 通用对话
+      { name: 'deepseek-reasoner' }   // R1 / 推理模型
+    ];
   }
 
   try {

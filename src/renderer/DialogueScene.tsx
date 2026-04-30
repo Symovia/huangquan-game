@@ -3,7 +3,7 @@ import { speak, narrate } from '@/llm/DialogueEngine';
 import { useEchoStore } from '@/state/WorldEcho';
 import { useSettingsStore } from '@/state/Settings';
 import { useGameStore } from '@/state/Game';
-import { entityById, displayName, GENERIC_NAME_QUESTIONS } from '@/world/entities';
+import { entityById, displayName, entityHint, GENERIC_NAME_QUESTIONS } from '@/world/entities';
 import { STRINGS } from '@/i18n/strings';
 
 interface Line { role: 'user' | 'npc' | 'action' | 'narration'; text: string; streaming?: boolean; }
@@ -132,7 +132,7 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
       { role: 'narration', text: '', streaming: true }
     ]);
     streamingRef.current = '';
-    const sceneHint = `玩家正与"${speakerName}"对峙：${entity.hint}`;
+    const sceneHint = `玩家正与"${speakerName}"对峙：${entityHint(entity)}`;
     try {
       const reply = await narrate(sceneHint, text, {
         onToken: (t) => {

@@ -2,7 +2,13 @@ import React, { useMemo } from 'react';
 
 interface Props { npcId: string; }
 
-/** 每个场景独立的氛围层：记忆碎片、光晕、场景特定元素 */
+// 每个场景对应的背景图路径——文件放 public/images/ 下，缺图就 fallback 纯 CSS 渐变
+const SCENE_IMAGES: Record<string, string> = {
+  main_road: '/images/main_road.png'
+  // 其他场景之后按需加：smuggler_path / water_tank_path / wilderness / ancient_tree
+};
+
+/** 每个场景独立的氛围层：背景图 + 记忆碎片、光晕、场景特定元素 */
 export const SceneBackground: React.FC<Props> = ({ npcId }) => {
   const particles = useMemo(() => {
     const count = npcId === 'wuchang' ? 8 : npcId === 'linwantang' ? 24 : 16;
@@ -15,8 +21,13 @@ export const SceneBackground: React.FC<Props> = ({ npcId }) => {
     }));
   }, [npcId]);
 
+  const bgImage = SCENE_IMAGES[npcId];
+
   return (
     <div className="scene-bg">
+      {/* 场景背景图（如果当前场景配了图）—— 放最底，低透明度让文字可读 */}
+      {bgImage && <div className="scene-bg-image" style={{ backgroundImage: `url(${bgImage})` }} />}
+
       {/* 漂浮记忆碎片 */}
       {particles.map(p => (
         <div
@@ -35,7 +46,6 @@ export const SceneBackground: React.FC<Props> = ({ npcId }) => {
       {/* 场景特定元素 */}
       {npcId === 'linwantang' && <div className="amber-pool" />}
       {npcId === 'smuggler' && <div className="amber-pool" style={{ left: '30%', opacity: 0.4 }} />}
-      {/* 石水缸不是 NPC，但保留位 */}
       {npcId === 'wuchang' && <div className="void-halo" />}
     </div>
   );

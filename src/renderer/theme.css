@@ -521,6 +521,20 @@ body::after {
   overflow: hidden;
 }
 
+/* 场景背景图 —— 占满整个 .scene-bg，透明度压低让文字可读 */
+.scene-bg-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.18;                             /* 主透明度——文字优先 */
+  filter: saturate(0.7) brightness(0.6);     /* 去饱和 + 压暗，进一步避让文字 */
+  /* 顶部 / 底部羽化，让背景和 UI 边缘自然融合 */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+
 /* 漂浮的记忆碎片 · 空气中的微光颗粒 */
 .memory-particle {
   position: absolute;
